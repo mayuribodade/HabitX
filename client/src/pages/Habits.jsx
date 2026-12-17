@@ -114,7 +114,7 @@ export default function Habits() {
       category: s.category,
       frequency: s.frequency,
       icon: s.icon,
-      targetDays: s.frequency === "daily" ? 7 : 3,
+      targetDays: s.targetDays || (s.frequency === "daily" ? 7 : 3),
     });
     setHabits((hs) => [...hs, res.data]);
     setLogsByHabit((p) => ({ ...p, [res.data._id]: [] }));

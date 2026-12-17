@@ -11,6 +11,8 @@ A modern habit tracker with daily logging, streaks, weekly insights, and AI-powe
 If MongoDB is not running, start it first.
 
 ### 2) Backend
+Set `GEMINI_API_KEY` in `backend/.env` to a Google AI Studio API key to enable personalized Gemini recommendations in Insights. `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`.
+
 ```bash
 cd backend
 npm install

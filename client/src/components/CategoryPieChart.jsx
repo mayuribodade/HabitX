@@ -29,7 +29,7 @@ export default function CategoryPieChart({ data }) {
         <div className="text-sm text-muted py-10 text-center">No data yet.</div>
       ) : (
         <div style={{ width: "100%", height: 240 }}>
-          <ResponsiveContainer>
+          <ResponsiveContainer width="100%" height={240}>
             <PieChart>
               <Pie
                 data={data}

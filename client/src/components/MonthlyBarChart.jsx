@@ -17,7 +17,7 @@ export default function MonthlyBarChart({ data }) {
     <div className="card p-5">
       <div className="text-sm font-medium mb-3">Last 30 days</div>
       <div style={{ width: "100%", height: 240 }}>
-        <ResponsiveContainer>
+        <ResponsiveContainer width="100%" height={240}>
           <BarChart data={data}>
             <defs>
               <linearGradient id="monbar" x1="0" y1="0" x2="0" y2="1">

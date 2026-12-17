@@ -19,7 +19,7 @@ export default function WeeklyBarChart({ data, title = "Last 7 days" }) {
     <div className="card p-5">
       <div className="text-sm font-medium mb-3">{title}</div>
       <div style={{ width: "100%", height: 220 }}>
-        <ResponsiveContainer>
+        <ResponsiveContainer width="100%" height={220}>
           <BarChart data={data}>
             <defs>
               <linearGradient id="wkbar" x1="0" y1="0" x2="0" y2="1">

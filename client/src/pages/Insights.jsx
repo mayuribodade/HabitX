@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Sparkles,
   RefreshCw,
-  Brain,
+  Check,
+  Plus,
   Trophy,
   CalendarRange,
   Activity,
@@ -23,11 +24,9 @@ import {
   Pie,
   Cell,
   Legend,
-  Cell as PieCell,
 } from "recharts";
 import api from "../api/axios.js";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
-import Markdown from "../components/Markdown.jsx";
 import { weekKeysFor, streakFromKeys } from "../utils/dateHelpers.js";
 import { useTheme } from "../context/ThemeContext.jsx";
 
@@ -42,8 +41,6 @@ const PIE_COLORS = [
   "#10b981",
   "#14b8a6",
 ];
-
-const REPORT_CACHE_KEY = (weekStart) => `weekly-report-${weekStart}`;
 
 export default function Insights() {
   const { theme } = useTheme();
@@ -63,9 +60,11 @@ export default function Insights() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [report, setReport] = useState("");
-  const [reportGeneratedAt, setReportGeneratedAt] = useState(null);
-  const [reportLoading, setReportLoading] = useState(false);
+  const [aiInsights, setAiInsights] = useState(null);
+  const [aiInsightsLoading, setAiInsightsLoading] = useState(false);
+  const [aiInsightsError, setAiInsightsError] = useState("");
+  const [addingSuggestion, setAddingSuggestion] = useState(null);
+  const [addedSuggestions, setAddedSuggestions] = useState(new Set());
 
   const thisWeek = useMemo(() => weekKeysFor(new Date()), []);
   const lastWeek = useMemo(
@@ -85,19 +84,6 @@ export default function Insights() {
         ]);
         setHabits(habitsRes.data);
         setLogs(logsRes.data);
-
-        // try to load cached report for this week
-        const cached = localStorage.getItem(REPORT_CACHE_KEY(thisWeek[0].key));
-        if (cached) {
-          try {
-            const { content, generatedAt } = JSON.parse(cached);
-            setReport(content);
-            setReportGeneratedAt(new Date(generatedAt));
-          } catch {}
-        } else {
-          // auto-generate on first visit this week
-          generateReport();
-        }
       } finally {
         setLoading(false);
       }
@@ -105,21 +91,42 @@ export default function Insights() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const generateReport = async () => {
-    setReportLoading(true);
+  const generateInsights = async () => {
+    setAiInsightsLoading(true);
+    setAiInsightsError("");
     try {
-      const res = await api.post("/ai/weekly-report");
-      setReport(res.data.content);
-      const now = new Date();
-      setReportGeneratedAt(now);
-      localStorage.setItem(
-        REPORT_CACHE_KEY(thisWeek[0].key),
-        JSON.stringify({ content: res.data.content, generatedAt: now })
+      const res = await api.post("/ai/insights");
+      setAiInsights(res.data);
+      setAddedSuggestions(new Set());
+    } catch (error) {
+      setAiInsightsError(
+        error.response?.data?.message ||
+          "Could not generate personalized insights. Please try again."
       );
-    } catch {
-      setReport("Failed to generate the report. Please try again.");
     } finally {
-      setReportLoading(false);
+      setAiInsightsLoading(false);
+    }
+  };
+
+  const addSuggestion = async (suggestion, index) => {
+    setAddingSuggestion(index);
+    setAiInsightsError("");
+    try {
+      const res = await api.post("/habits", {
+        name: suggestion.name,
+        description: suggestion.description,
+        category: suggestion.category,
+        frequency: suggestion.frequency,
+        targetDays: suggestion.targetDays,
+      });
+      setHabits((current) => [...current, res.data]);
+      setAddedSuggestions((current) => new Set(current).add(index));
+    } catch (error) {
+      setAiInsightsError(
+        error.response?.data?.message || "Could not add this habit. Please try again."
+      );
+    } finally {
+      setAddingSuggestion(null);
     }
   };
 
@@ -219,23 +226,17 @@ export default function Insights() {
 
   if (loading) return <LoadingSpinner full />;
 
-  const DeltaPill = () => {
-    const Icon = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
-    const color =
-      delta > 0
-        ? "text-emerald-500 bg-emerald-500/10"
-        : delta < 0
-        ? "text-rose-500 bg-rose-500/10"
-        : "text-faint bg-[var(--chip-bg)]";
-    const label = delta === 0 ? "no change" : `${delta > 0 ? "+" : ""}${delta} (${deltaPct > 0 ? "+" : ""}${deltaPct}%)`;
-    return (
-      <span
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${color}`}
-      >
-        <Icon size={12} /> {label}
-      </span>
-    );
-  };
+  const DeltaIcon = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
+  const deltaColor =
+    delta > 0
+      ? "text-emerald-500 bg-emerald-500/10"
+      : delta < 0
+      ? "text-rose-500 bg-rose-500/10"
+      : "text-faint bg-[var(--chip-bg)]";
+  const deltaLabel =
+    delta === 0
+      ? "no change"
+      : `${delta > 0 ? "+" : ""}${delta} (${deltaPct > 0 ? "+" : ""}${deltaPct}%)`;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -251,19 +252,19 @@ export default function Insights() {
           </p>
         </div>
         <button
-          onClick={generateReport}
+          onClick={generateInsights}
           className="btn-secondary"
-          disabled={reportLoading}
+          disabled={aiInsightsLoading}
         >
           <RefreshCw
             size={14}
-            className={reportLoading ? "animate-spin" : ""}
+            className={aiInsightsLoading ? "animate-spin" : ""}
           />
-          Regenerate report
+          {aiInsights ? "Refresh recommendations" : "Get recommendations"}
         </button>
       </div>
 
-      {/* AI report */}
+      {/* Gemini-powered habit coaching */}
       <div className="card p-6 relative overflow-hidden">
         <div
           className="absolute inset-0 pointer-events-none opacity-50"
@@ -278,32 +279,97 @@ export default function Insights() {
               <Sparkles size={18} />
             </div>
             <div className="flex-1">
-              <div className="text-sm font-semibold">AI Weekly Report</div>
+              <div className="text-sm font-semibold">Gemini Habit Coach</div>
               <div className="text-xs text-muted">
-                {reportGeneratedAt
-                  ? `Generated ${reportGeneratedAt.toLocaleString()}`
-                  : "Personalised review of your last 7 days"}
+                Personalized recommendations based on your recent habits
+                {aiInsights?.generatedAt &&
+                  ` · Updated ${new Date(aiInsights.generatedAt).toLocaleString()}`}
               </div>
             </div>
           </div>
 
-          {reportLoading && !report && (
+          {aiInsightsLoading && (
             <div className="flex items-center gap-2 text-sm text-soft py-6">
               <RefreshCw size={14} className="animate-spin" />
-              Analysing your week...
+              Analyzing your habit progress...
             </div>
           )}
 
-          {report && (
-            <Markdown className="glass rounded-xl p-4 text-sm">
-              {report}
-            </Markdown>
+          {aiInsightsError && (
+            <p className="text-sm text-rose-500 mb-3" role="alert">
+              {aiInsightsError}
+            </p>
           )}
 
-          {!report && !reportLoading && (
-            <button onClick={generateReport} className="btn-primary">
-              <Sparkles size={14} /> Generate report
-            </button>
+          {!aiInsights && !aiInsightsLoading && (
+            <div className="text-sm text-soft">
+              Get practical next steps and new habit ideas tailored to your completion history.
+              <div className="mt-4">
+                <button onClick={generateInsights} className="btn-primary">
+                  <Sparkles size={14} /> Generate recommendations
+                </button>
+              </div>
+            </div>
+          )}
+
+          {aiInsights && (
+            <div className="space-y-5">
+              <p className="text-sm text-soft">{aiInsights.summary}</p>
+
+              <div>
+                <h2 className="text-sm font-medium mb-2">Ways to improve progress</h2>
+                <div className="grid md:grid-cols-3 gap-3">
+                  {aiInsights.recommendations.map((recommendation, index) => (
+                    <div key={`${recommendation.title}-${index}`} className="glass rounded-xl p-4">
+                      <div className="font-medium text-sm">{recommendation.title}</div>
+                      <p className="text-sm text-soft mt-2">{recommendation.action}</p>
+                      <p className="text-xs text-muted mt-2">{recommendation.reason}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-sm font-medium mb-2">Habit ideas for you</h2>
+                <div className="grid md:grid-cols-3 gap-3">
+                  {aiInsights.suggestions.map((suggestion, index) => (
+                    <div key={`${suggestion.name}-${index}`} className="glass rounded-xl p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-medium text-sm">{suggestion.name}</div>
+                        <span className="chip shrink-0">{suggestion.category}</span>
+                      </div>
+                      <p className="text-sm text-soft mt-2">{suggestion.description}</p>
+                      <p className="text-xs text-muted mt-2">
+                        {suggestion.frequency} · {suggestion.targetDays} day
+                        {suggestion.targetDays === 1 ? "" : "s"} per week
+                      </p>
+                      <p className="text-xs text-brand-700 dark:text-brand-300 mt-2">
+                        {suggestion.reason}
+                      </p>
+                      <button
+                        className="btn-secondary mt-3"
+                        disabled={addingSuggestion !== null || addedSuggestions.has(index)}
+                        onClick={() => addSuggestion(suggestion, index)}
+                      >
+                        {addedSuggestions.has(index) ? (
+                          <>
+                            <Check size={14} /> Added
+                          </>
+                        ) : addingSuggestion === index ? (
+                          <>
+                            <RefreshCw size={14} className="animate-spin" /> Adding...
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={14} /> Add habit
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -316,7 +382,11 @@ export default function Insights() {
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <div className="text-2xl font-semibold">{totalDone}</div>
-            <DeltaPill />
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${deltaColor}`}
+            >
+              <DeltaIcon size={12} /> {deltaLabel}
+            </span>
           </div>
           <div className="text-xs text-muted mt-0.5">vs last week</div>
         </div>
@@ -371,7 +441,7 @@ export default function Insights() {
         <div className="card p-5">
           <div className="text-sm font-medium mb-3">Completions by day</div>
           <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
+            <ResponsiveContainer width="100%" height={240}>
               <BarChart data={dailyData}>
                 <defs>
                   <linearGradient id="day-bar" x1="0" y1="0" x2="0" y2="1">
@@ -411,7 +481,7 @@ export default function Insights() {
             This week vs last week
           </div>
           <div style={{ width: "100%", height: 240 }}>
-            <ResponsiveContainer>
+            <ResponsiveContainer width="100%" height={240}>
               <BarChart data={compareData}>
                 <CartesianGrid strokeDasharray="3 3" stroke={grid} />
                 <XAxis
@@ -450,7 +520,7 @@ export default function Insights() {
             </div>
           ) : (
             <div style={{ width: "100%", height: 240 }}>
-              <ResponsiveContainer>
+              <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
                   <Pie
                     data={categoryData}

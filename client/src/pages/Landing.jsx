@@ -1,4 +1,4 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Sparkles,
   Flame,
@@ -41,7 +41,6 @@ const features = [
 export default function Landing() {
   const { user } = useAuth();
   const { theme, toggle } = useTheme();
-  if (user) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="min-h-screen">
@@ -60,12 +59,20 @@ export default function Landing() {
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <Link to="/login" className="btn-ghost">
-            Log in
-          </Link>
-          <Link to="/register" className="btn-primary">
-            Get started
-          </Link>
+          {user ? (
+            <Link to="/dashboard" className="btn-primary">
+              Go to dashboard
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="btn-ghost">
+                Log in
+              </Link>
+              <Link to="/register" className="btn-primary">
+                Get started
+              </Link>
+            </>
+          )}
         </nav>
       </header>
 
@@ -90,13 +97,22 @@ export default function Landing() {
               data into real encouragement — not generic motivation.
             </p>
             <div className="mt-8 flex items-center justify-center lg:justify-start gap-3">
-              <Link to="/register" className="btn-primary px-5 py-3 text-base">
-                Start free
-                <ArrowRight size={16} />
-              </Link>
-              <Link to="/login" className="btn-secondary px-5 py-3 text-base">
-                I have an account
-              </Link>
+              {user ? (
+                <Link to="/dashboard" className="btn-primary px-5 py-3 text-base">
+                  Go to dashboard
+                  <ArrowRight size={16} />
+                </Link>
+              ) : (
+                <>
+                  <Link to="/register" className="btn-primary px-5 py-3 text-base">
+                    Start free
+                    <ArrowRight size={16} />
+                  </Link>
+                  <Link to="/login" className="btn-secondary px-5 py-3 text-base">
+                    I have an account
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
@@ -226,10 +242,10 @@ export default function Landing() {
               onboarding.
             </p>
             <Link
-              to="/register"
+              to={user ? "/dashboard" : "/register"}
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white text-brand-700 px-5 py-3 text-sm font-semibold hover:bg-brand-50 transition shadow-xl"
             >
-              Create my account
+              {user ? "Go to dashboard" : "Create my account"}
               <ArrowRight size={16} />
             </Link>
           </div>

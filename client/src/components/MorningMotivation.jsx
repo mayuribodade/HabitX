@@ -22,6 +22,7 @@ export default function MorningMotivation() {
         setContent(res.data.content);
         localStorage.setItem("morning-seen", today);
       })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, [user?.morningMotivation]);
 
